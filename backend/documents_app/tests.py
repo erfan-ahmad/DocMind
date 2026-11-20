@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 from rest_framework import status
 
-import pymupdf
+from pypdf import PdfWriter
 from PIL import Image, ImageDraw
 from docx import Document as DocxDocument
 from reportlab.pdfgen import canvas
@@ -31,11 +31,11 @@ def make_pdf(text: str = "Hello DocMind") -> bytes:
 
 def make_empty_pdf() -> bytes:
     """PDF بدون متن"""
-    doc = pymupdf.open()
-    doc.new_page()
-    pdf_bytes = doc.tobytes()
-    doc.close()
-    return pdf_bytes
+    writer = PdfWriter()
+    writer.add_blank_page(width=595, height=842)
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
 
 
 def make_docx(text: str = "Hello from Word") -> bytes:

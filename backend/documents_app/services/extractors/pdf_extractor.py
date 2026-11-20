@@ -1,7 +1,8 @@
+import io
 import logging
 from pdf2image import convert_from_bytes
 import pytesseract
-import pymupdf
+from pypdf import PdfReader
 
 from .persian_utils import fix_persian_text
 from ..exceptions import TextExtractionError
@@ -14,19 +15,19 @@ def extract_from_pdf(pdf_bytes: bytes) -> str:
     استخراج متن از PDF.
 
     جریان:
-      1. تلاش با pymupdf (برای PDF متنی)
+      1. تلاش با pypdf (برای PDF متنی)
       2. اگه متن کم بود → OCR (برای PDF اسکن‌شده)
     """
-    # مرحله ۱: pymupdf
-    text = _extract_with_pymupdf(pdf_bytes)
+    # مرحله ۱: pypdf
+    text = _extract_with_pypdf(pdf_bytes)
 
     # اگه متن کافی بود → برگردون
     if text and len(text.strip()) > 50:
-        logger.info("pymupdf موفق بود: %d کاراکتر", len(text))
+        logger.info("pypdf موفق بود: %d کاراکتر", len(text))
         return fix_persian_text(text)
 
     # مرحله ۲: fallback به OCR
-    logger.info("pymupdf متن کافی نداد، می‌رم سراغ OCR")
+    logger.info("pypdf متن کافی نداد، می‌رم سراغ OCR")
     text = _extract_with_ocr(pdf_bytes)
 
     if not text:
@@ -35,22 +36,21 @@ def extract_from_pdf(pdf_bytes: bytes) -> str:
     return fix_persian_text(text)
 
 
-def _extract_with_pymupdf(pdf_bytes: bytes) -> str:
+def _extract_with_pypdf(pdf_bytes: bytes) -> str:
     """استخراج متن از PDF متنی (سریع)"""
     try:
-        doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+        reader = PdfReader(io.BytesIO(pdf_bytes))
         text_parts = []
 
-        for page in doc:
-            page_text = page.get_text("text")
+        for page in reader.pages:
+            page_text = page.extract_text()
             if page_text:
                 text_parts.append(page_text)
 
-        doc.close()
         return '\n'.join(text_parts).strip()
 
     except Exception as exc:
-        logger.warning("pymupdf خطا داد: %s", exc)
+        logger.warning("pypdf خطا داد: %s", exc)
         return ''
 
 
