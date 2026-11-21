@@ -76,3 +76,31 @@ class chunk(models.Model):
     class Meta:
         ordering = ['index']
         unique_together = (('document', 'index'),)
+
+
+class UserAIConfig(models.Model):
+    """
+    تنظیمات API هوش مصنوعی اختصاصی هر کاربر.
+    اگر کاربر این رکورد را نداشت، سیستم از API پیش‌فرض استفاده می‌کند.
+    """
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='ai_config'
+    )
+    api_key = models.CharField(max_length=500)
+    base_url = models.URLField(
+        max_length=500,
+        default='https://openrouter.ai/api/v1',
+        help_text='آدرس پایه API (مثلاً https://api.openai.com/v1)'
+    )
+    model_name = models.CharField(
+        max_length=200,
+        default='openrouter/free',
+        help_text='نام مدل (مثلاً gpt-4o یا llama-3-8b-instruct)'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"AI Config for {self.user.username}"

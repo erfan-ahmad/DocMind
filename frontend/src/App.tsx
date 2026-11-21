@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import Documents from "./pages/Documents";
 import Categories from "./pages/Categories";
 import AI from "./pages/AI";
+import AIConfig from "./pages/AIConfig";
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
               <Route path="/documents" element={<Documents />} />
               <Route path="/categories" element={<Categories />} />
               <Route path="/ai" element={<AI />} />
+              <Route path="/ai-config" element={<AIConfig />} />
             </Route>
           </Route>
 

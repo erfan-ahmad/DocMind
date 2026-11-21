@@ -1,5 +1,6 @@
 # Local embedding model weights (large binaries, downloaded separately)
 model/
+model*/
 *.bin
 *.safetensors
 *.onnx

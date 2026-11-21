@@ -54,3 +54,18 @@ export interface PaginatedResponse<T> {
   previous: string | null;
   results: T[];
 }
+
+export interface UserAIConfig {
+  id?: number;
+  has_api_key: boolean;
+  base_url: string;
+  model_name: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UserAIConfigPayload {
+  api_key: string;
+  base_url: string;
+  model_name: string;
+}

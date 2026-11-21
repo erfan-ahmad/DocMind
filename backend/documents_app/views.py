@@ -3,8 +3,8 @@ from rest_framework.views import APIView
 
 from .services.document_processor import DocumentProcessor
 from django_filters.rest_framework import DjangoFilterBackend
-from .serializers import CategorySerilizer, DocumentSerializer
-from .models import Category, Document
+from .serializers import CategorySerilizer, DocumentSerializer, UserAIConfigSerializer
+from .models import Category, Document, UserAIConfig
 from .paginations import DocumentPagination
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
@@ -69,7 +69,8 @@ class AskView(APIView):
 
         chunks = [r["chunk"] for r in results]
         prompt = build_prompt(query, chunks)
-        answer = generate(prompt)
+        # کاربر جاری پاس داده می‌شود تا منطق Fallback در llm.py اجرا شود
+        answer = generate(prompt, user=request.user)
 
         sources = [
             {
@@ -86,3 +87,56 @@ class AskView(APIView):
             {"query": query, "answer": answer, "sources": sources},
             status=status.HTTP_200_OK,
         )
+
+
+class UserAIConfigView(APIView):
+    """
+    GET  /api/ai-config/  → مشاهده تنظیمات فعلی (بدون نمایش کلید)
+    PUT  /api/ai-config/  → ثبت یا ویرایش تنظیمات API شخصی
+    DELETE /api/ai-config/ → حذف تنظیمات (بازگشت به API پیش‌فرض سیستم)
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            config = request.user.ai_config
+            serializer = UserAIConfigSerializer(config)
+            return Response({
+                "has_custom_api": True,
+                "config": serializer.data
+            })
+        except UserAIConfig.DoesNotExist:
+            return Response({
+                "has_custom_api": False,
+                "config": None,
+                "message": "شما API شخصی تنظیم نکرده‌اید. از API پیش‌فرض سیستم استفاده می‌شود."
+            })
+
+    def put(self, request):
+        try:
+            config = request.user.ai_config
+            # ویرایش رکورد موجود
+            serializer = UserAIConfigSerializer(config, data=request.data, partial=True)
+        except UserAIConfig.DoesNotExist:
+            # ساخت رکورد جدید
+            serializer = UserAIConfigSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save(user=request.user)
+            return Response({
+                "message": "تنظیمات API با موفقیت ذخیره شد.",
+                "config": serializer.data
+            }, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request):
+        try:
+            request.user.ai_config.delete()
+            return Response({
+                "message": "تنظیمات API حذف شد. از این پس از API پیش‌فرض سیستم استفاده می‌شود."
+            }, status=status.HTTP_200_OK)
+        except UserAIConfig.DoesNotExist:
+            return Response({
+                "message": "تنظیمات API شخصی وجود ندارد."
+            }, status=status.HTTP_404_NOT_FOUND)
