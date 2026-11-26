@@ -18,6 +18,7 @@ export default function AIConfig() {
     api_key: "",
     base_url: DEFAULT_BASE_URL,
     model_name: DEFAULT_MODEL,
+    top_k: 5,
   });
 
   // ─── Load current config ───────────────────────────────────────────────────
@@ -35,6 +36,7 @@ export default function AIConfig() {
             ...prev,
             base_url: res.data.config!.base_url,
             model_name: res.data.config!.model_name,
+            top_k: res.data.config!.top_k ?? 5,
           }));
         }
       })
@@ -48,17 +50,26 @@ export default function AIConfig() {
     setError(null);
     setSuccess(null);
 
-    if (!form.api_key.trim()) {
-      setError("کلید API الزامی است.");
+    if (!hasCustom && !form.api_key?.trim()) {
+      setError("کلید API برای ثبت اولیه الزامی است.");
       return;
     }
 
     setSaving(true);
     try {
+      const payload: UserAIConfigPayload = {
+        base_url: form.base_url,
+        model_name: form.model_name,
+        top_k: Number(form.top_k) || 5,
+      };
+      if (form.api_key?.trim()) {
+        payload.api_key = form.api_key.trim();
+      }
+
       const res = await client.put<{
         message: string;
         config: UserAIConfig;
-      }>("/ai-config/", form);
+      }>("/ai-config/", payload);
       setConfig(res.data.config);
       setHasCustom(true);
       setSuccess(res.data.message);
@@ -89,7 +100,7 @@ export default function AIConfig() {
       const res = await client.delete<{ message: string }>("/ai-config/");
       setConfig(null);
       setHasCustom(false);
-      setForm({ api_key: "", base_url: DEFAULT_BASE_URL, model_name: DEFAULT_MODEL });
+      setForm({ api_key: "", base_url: DEFAULT_BASE_URL, model_name: DEFAULT_MODEL, top_k: 5 });
       setSuccess(res.data.message);
     } catch {
       setError("خطا در حذف تنظیمات.");
@@ -234,6 +245,43 @@ export default function AIConfig() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Top-K Ranking Selection */}
+        <div className="space-y-2 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-between">
+            <label className="block text-sm font-medium text-slate-700">
+              تعداد پیش‌فرض رنکینگ‌های برتر (Top-K)
+            </label>
+            <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-100">
+              {form.top_k || 5} رتبه برتر
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <input
+              type="range"
+              min={1}
+              max={20}
+              step={1}
+              value={form.top_k || 5}
+              onChange={(e) => setForm((p) => ({ ...p, top_k: Number(e.target.value) }))}
+              className="w-full accent-indigo-600 cursor-pointer"
+            />
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={form.top_k || 5}
+              onChange={(e) => {
+                const val = Math.min(20, Math.max(1, Number(e.target.value) || 1));
+                setForm((p) => ({ ...p, top_k: val }));
+              }}
+              className="w-16 px-2.5 py-1.5 border border-slate-300 rounded-lg text-center text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            تعداد بخش‌هایی که پس از جستجوی معنایی از اسناد استخراج شده و به مدل ارسال می‌شوند. برای پاسخ‌گویی دقیق‌تر به <span className="text-indigo-600 font-medium">سؤالات مفهومی و مقایسه‌ای</span>، مقادیر بالاتر (مثلاً ۸ تا ۱۵ رتبه) توصیه می‌شود.
+          </p>
         </div>
 
         {/* Actions */}

@@ -40,7 +40,7 @@ def _get_user_client(user_config) -> tuple:
 def get_client_for_user(user=None) -> tuple:
     """
     منطق Fallback:
-    - اگر کاربر UserAIConfig داشت → از API شخصی کاربر استفاده می‌شود
+    - اگر کاربر UserAIConfig داشت و api_key معتبر بود → از API شخصی کاربر استفاده می‌شود
     - در غیر این صورت → از API پیش‌فرض سیستم استفاده می‌شود
 
     Returns: (client, model_name)
@@ -48,11 +48,12 @@ def get_client_for_user(user=None) -> tuple:
     if user is not None and user.is_authenticated:
         try:
             config = user.ai_config  # OneToOneField reverse accessor
-            logger.info("کاربر %s از API شخصی خود استفاده می‌کند (مدل: %s)", user.username, config.model_name)
-            return _get_user_client(config)
+            if config.api_key and config.api_key.strip():
+                logger.info("کاربر %s از API شخصی خود استفاده می‌کند (مدل: %s)", user.username, config.model_name)
+                return _get_user_client(config)
         except Exception:
-            # کاربر ai_config ندارد → Fallback
-            logger.info("کاربر %s API شخصی ندارد، از API پیش‌فرض سیستم استفاده می‌شود.", user.username if user else "ناشناس")
+            pass
+        logger.info("کاربر %s API شخصی ندارد، از API پیش‌فرض سیستم استفاده می‌شود.", user.username if user else "ناشناس")
 
     return _get_default_client(), "openrouter/free"
 
@@ -68,25 +69,29 @@ def generate(prompt, user=None):
             {
                 "role": "system",
                 "content": (
-                    "تو یک دستیار حقوقی هستی. فقط بر اساس context داده‌شده جواب بده. "
-                    "اگر جواب در context نبود، بگو «در اسناد موجود پاسخی یافت نشد». "
-                    "هیچ اطلاعاتی از خودت اضافه نکن."
+                    "تو یک دستیار هوشمند و تحلیلگر دقیق اسناد هستی. فقط بر مبنای بخش‌های ارائه‌شده از اسناد پاسخ بده. "
+                    "برای سؤالات تحلیلی و مفهومی، شواهد موجود در رنکینگ بخش‌های مختلف اسناد را با هم ترکیب و استنتاج کن. "
+                    "از افزودن اطلاعات خارج از اسناد خودداری کن، و اگر در اسناد ارائه‌شده پاسخی برای سؤال یافت نشد، صریحاً بگو «در اسناد موجود پاسخی یافت نشد»."
                 ),
             },
             {"role": "user", "content": prompt},
         ],
-        temperature=0.1,
+        temperature=0.2,
     )
     return completion.choices[0].message.content
 
 
 def build_prompt(query, chunks):
-    context = "\n\n".join([c.text for c in chunks])
-    return f"""بر اساس اسناد زیر به سؤال پاسخ بده.
+    context_parts = []
+    for rank, c in enumerate(chunks, 1):
+        doc_title = getattr(c.document, 'title', 'سند') if hasattr(c, 'document') else 'سند'
+        context_parts.append(f"--- [رتبه ارتباط {rank} | سند: {doc_title} | بخش {c.index}] ---\n{c.text}")
+    context = "\n\n".join(context_parts)
+    return f"""بر اساس رنکینگ بخش‌های بازیابی‌شده از اسناد زیر، به سؤال پاسخ بده.
 
 سؤال: {query}
 
-اسناد:
+بخش‌های بازیابی‌شده (به ترتیب اولویت ارتباط):
 {context}
 
 پاسخ:"""

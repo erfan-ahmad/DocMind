@@ -29,6 +29,18 @@ export default function AI() {
   const [selectedK, setSelectedK] = useState(5);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // دریافت مقدار پیش‌فرض رنکینگ برتر (Top-K) کاربر از تنظیمات
+  useEffect(() => {
+    client
+      .get<{ has_custom_api: boolean; config?: { top_k?: number } }>("/ai-config/")
+      .then((res) => {
+        if (res.data.config?.top_k) {
+          setSelectedK(res.data.config.top_k);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const samplePrompts = [
     "خلاصه‌ای از مهم‌ترین موضوعات در اسناد من ارائه بده.",
     "تعهدات و شروط مهم در قراردادها چیست؟",
@@ -156,18 +168,21 @@ export default function AI() {
 
         {/* Top Controls */}
         <div className="flex items-center gap-3 text-xs">
-          <label className="text-gray-500 flex items-center gap-1.5 font-medium">
-            <span>دقت جستجو (K):</span>
+          <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5 text-gray-700 shadow-xs">
+            <span className="text-gray-500 font-medium">تعداد رنکینگ برتر (Top-K):</span>
             <select
               value={selectedK}
               onChange={(e) => setSelectedK(Number(e.target.value))}
-              className="bg-white border border-gray-200 rounded-lg px-2.5 py-1 text-gray-700 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
+              className="bg-white border border-gray-200 rounded-lg px-2 py-0.5 font-medium text-gray-800 shadow-xs focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer"
             >
-              <option value={3}>۳ تکه (سریع)</option>
-              <option value={5}>۵ تکه (متعادل)</option>
-              <option value={8}>۸ تکه (عمیق)</option>
+              <option value={3}>۳ رتبه (سریع • فکت مستقیم)</option>
+              <option value={5}>۵ رتبه (متعادل • استاندارد)</option>
+              <option value={8}>۸ رتبه (دقیق و تحلیلی)</option>
+              <option value={12}>۱۲ رتبه (عمیق • سوالات مفهومی)</option>
+              <option value={16}>۱۶ رتبه (جامع • تحلیل کلان)</option>
+              <option value={20}>۲۰ رتبه (حداکثر پوشش کانتکست)</option>
             </select>
-          </label>
+          </div>
 
           <button
             onClick={() =>
@@ -183,7 +198,8 @@ export default function AI() {
                 },
               ])
             }
-            className="text-gray-500 hover:text-red-600 p-2 hover:bg-gray-100 rounded-lg transition-colors title='پاک‌سازی تاریخچه گفتگو'"
+            className="text-gray-400 hover:text-red-600 p-2 hover:bg-gray-100 rounded-xl transition-colors"
+            title="پاک‌سازی تاریخچه گفتگو"
           >
             <svg
               className="w-4 h-4"
@@ -268,7 +284,7 @@ export default function AI() {
                 <div className="mt-4 pt-3 border-t border-gray-100 text-xs">
                   <div className="flex items-center gap-1.5 text-gray-500 font-semibold mb-2">
                     <svg
-                      className="w-3.5 h-3.5 text-blue-500"
+                      className="w-3.5 h-3.5 text-indigo-600"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -280,30 +296,32 @@ export default function AI() {
                         d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                       />
                     </svg>
-                    <span>منابع استناد شده ({msg.sources.length} بخش):</span>
+                    <span>رنکینگ استنادها ({msg.sources.length} رتبه برتر استخراج‌شده):</span>
                   </div>
 
                   <div className="space-y-2">
                     {msg.sources.map((s, idx) => (
                       <details
                         key={idx}
-                        className="group/details bg-gray-50 border border-gray-200/60 rounded-xl p-2.5 transition-all open:bg-blue-50/40 open:border-blue-200"
+                        className="group/details bg-gray-50 border border-gray-200/60 rounded-xl p-2.5 transition-all open:bg-indigo-50/40 open:border-indigo-200"
                       >
                         <summary className="cursor-pointer text-gray-700 flex items-center justify-between font-medium select-none">
-                          <span className="flex items-center gap-1.5 truncate">
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                            <span className="font-semibold text-gray-900">
+                          <span className="flex items-center gap-2 truncate">
+                            <span className="px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-bold">
+                              رتبه {s.rank ?? idx + 1}
+                            </span>
+                            <span className="font-semibold text-gray-900 truncate">
                               {s.document_title}
                             </span>
                             <span className="text-gray-400">
                               • بخش {s.chunk_index}
                             </span>
                           </span>
-                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-gray-200 text-gray-700 font-mono">
-                            امتیاز: {s.score.toFixed(3)}
+                          <span className="text-[11px] px-2 py-0.5 rounded-md bg-white border border-gray-200 text-indigo-700 font-mono shadow-2xs">
+                            شباهت: {(s.score * 100).toFixed(1)}% ({s.score.toFixed(3)})
                           </span>
                         </summary>
-                        <div className="mt-2.5 pt-2 border-t border-gray-200 text-gray-600 text-xs leading-relaxed bg-white p-2 rounded-lg border border-gray-100">
+                        <div className="mt-2.5 pt-2 border-t border-gray-200/70 text-gray-700 text-xs leading-relaxed bg-white p-2.5 rounded-lg border border-gray-100 shadow-2xs">
                           {s.text}
                         </div>
                       </details>

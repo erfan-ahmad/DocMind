@@ -35,6 +35,7 @@ export interface Document {
 }
 
 export interface Source {
+  rank?: number;
   document_id: number;
   document_title: string;
   chunk_index: number;
@@ -46,6 +47,7 @@ export interface AskResponse {
   query: string;
   answer: string;
   sources: Source[];
+  k?: number;
 }
 
 export interface PaginatedResponse<T> {
@@ -60,12 +62,14 @@ export interface UserAIConfig {
   has_api_key: boolean;
   base_url: string;
   model_name: string;
+  top_k?: number;
   created_at?: string;
   updated_at?: string;
 }
 
 export interface UserAIConfigPayload {
-  api_key: string;
+  api_key?: string;
   base_url: string;
   model_name: string;
+  top_k?: number;
 }

@@ -117,7 +117,7 @@ class DocumentSerializer(serializers.ModelSerializer):
 
 class AskSerializer(serializers.Serializer):
     query = serializers.CharField(max_length=1000)
-    k = serializers.IntegerField(default=5, min_value=1, max_value=20)
+    k = serializers.IntegerField(required=False, default=5, min_value=1, max_value=20)
 
 
 class UserAIConfigSerializer(serializers.ModelSerializer):
@@ -127,19 +127,38 @@ class UserAIConfigSerializer(serializers.ModelSerializer):
     """
     api_key = serializers.CharField(
         write_only=True,
-        required=True,
+        required=False,
+        allow_blank=True,
         min_length=10,
         error_messages={
-            'required': 'کلید API الزامی است.',
             'min_length': 'کلید API باید حداقل ۱۰ کاراکتر باشد.',
         }
     )
     has_api_key = serializers.SerializerMethodField(read_only=True)
+    top_k = serializers.IntegerField(
+        required=False,
+        default=5,
+        min_value=1,
+        max_value=20,
+        error_messages={
+            'min_value': 'حداقل تعداد رنکینگ ۱ است.',
+            'max_value': 'حداکثر تعداد رنکینگ ۲۰ است.',
+        }
+    )
 
     class Meta:
         model = UserAIConfig
-        fields = ['id', 'api_key', 'has_api_key', 'base_url', 'model_name', 'created_at', 'updated_at']
+        fields = ['id', 'api_key', 'has_api_key', 'base_url', 'model_name', 'top_k', 'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate(self, attrs):
+        # هنگام ساخت رکورد جدید، api_key اجباری است
+        if not self.instance and not attrs.get('api_key'):
+            raise serializers.ValidationError({'api_key': 'کلید API الزامی است.'})
+        # اگر در آپدیت مقدار خالی یا فاقد کلید ارسال شد، کلید قبلی حفظ می‌شود
+        if self.instance and not attrs.get('api_key'):
+            attrs.pop('api_key', None)
+        return attrs
 
     def get_has_api_key(self, obj):
         """فقط نشان می‌دهد که کلید ثبت شده یا نه، بدون نمایش کلید واقعی."""

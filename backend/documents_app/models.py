@@ -99,6 +99,10 @@ class UserAIConfig(models.Model):
         default='openrouter/free',
         help_text='نام مدل (مثلاً gpt-4o یا llama-3-8b-instruct)'
     )
+    top_k = models.PositiveSmallIntegerField(
+        default=5,
+        help_text='تعداد تکه‌های بازیابی‌شده برتر (Top-K Ranking)'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -58,12 +58,18 @@ class AskView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         query = serializer.validated_data["query"]
-        k = serializer.validated_data["k"]
+        user_top_k = 5
+        if request.user.is_authenticated:
+            try:
+                user_top_k = request.user.ai_config.top_k
+            except Exception:
+                pass
+        k = serializer.validated_data.get("k") or user_top_k
 
         results = retrieve(query, user=request.user, k=k)
         if not results:
             return Response(
-                {"query": query, "answer": "در اسناد موجود پاسخی یافت نشد.", "sources": []},
+                {"query": query, "answer": "در اسناد موجود پاسخی یافت نشد.", "sources": [], "k": k},
                 status=status.HTTP_200_OK,
             )
 
@@ -74,17 +80,18 @@ class AskView(APIView):
 
         sources = [
             {
+                "rank": idx + 1,
                 "document_id": r["chunk"].document_id,
                 "document_title": r["chunk"].document.title,
                 "chunk_index": r["chunk"].index,
                 "score": r["score"],
                 "text": r["chunk"].text,
             }
-            for r in results
+            for idx, r in enumerate(results)
         ]
 
         return Response(
-            {"query": query, "answer": answer, "sources": sources},
+            {"query": query, "answer": answer, "sources": sources, "k": k},
             status=status.HTTP_200_OK,
         )
 
@@ -102,13 +109,18 @@ class UserAIConfigView(APIView):
             config = request.user.ai_config
             serializer = UserAIConfigSerializer(config)
             return Response({
-                "has_custom_api": True,
+                "has_custom_api": bool(config.api_key),
                 "config": serializer.data
             })
         except UserAIConfig.DoesNotExist:
             return Response({
                 "has_custom_api": False,
-                "config": None,
+                "config": {
+                    "base_url": "https://openrouter.ai/api/v1",
+                    "model_name": "openrouter/free",
+                    "top_k": 5,
+                    "has_api_key": False
+                },
                 "message": "شما API شخصی تنظیم نکرده‌اید. از API پیش‌فرض سیستم استفاده می‌شود."
             })
 
@@ -124,7 +136,7 @@ class UserAIConfigView(APIView):
         if serializer.is_valid():
             serializer.save(user=request.user)
             return Response({
-                "message": "تنظیمات API با موفقیت ذخیره شد.",
+                "message": "تنظیمات هوش مصنوعی با موفقیت ذخیره شد.",
                 "config": serializer.data
             }, status=status.HTTP_200_OK)
 
